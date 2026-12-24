@@ -10,6 +10,8 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"sync"
 	"time"
 )
@@ -20,32 +22,44 @@ var page []byte
 const panelAddress = "127.0.0.1:17896"
 
 type entry struct {
-	At        int64   `json:"at"`
-	State     string  `json:"state"`
-	Reason    string  `json:"reason,omitempty"`
-	Current   string  `json:"current,omitempty"`
-	Delay     int     `json:"delay,omitempty"`
-	Before    int     `json:"before,omitempty"`
-	Old       string  `json:"old,omitempty"`
-	Rate      float64 `json:"rate,omitempty"`
-	ConnectMS int64   `json:"connect_ms,omitempty"`
+	Attempts  []attempt `json:"attempts,omitempty"`
+	Checked   string    `json:"checked,omitempty"`
+	DialKind  string    `json:"dial_kind,omitempty"`
+	At        int64     `json:"at"`
+	State     string    `json:"state"`
+	Reason    string    `json:"reason,omitempty"`
+	Current   string    `json:"current,omitempty"`
+	Delay     int       `json:"delay,omitempty"`
+	Before    int       `json:"before,omitempty"`
+	Old       string    `json:"old,omitempty"`
+	Rate      float64   `json:"rate,omitempty"`
+	ConnectMS int64     `json:"connect_ms,omitempty"`
 }
 
 type panel struct {
-	mu     sync.Mutex
-	events []entry
-	file   string
-	client *http.Client
+	history *history
+	mu      sync.Mutex
+	events  []entry
+	file    string
+	client  *http.Client
 }
 
 func newPanel(file string) *panel {
 	p := &panel{file: file, events: []entry{}}
+	if file == "" {
+		return p
+	}
 	b, e := os.ReadFile(file)
 	if e == nil {
 		var events []entry
 		if json.Unmarshal(b, &events) == nil && len(events) > 0 {
 			p.events = events[:min(50, len(events))]
 		}
+	}
+	var err error
+	p.history, err = newHistory(filepath.Join(filepath.Dir(file), "statistics"), p.events)
+	if err != nil {
+		log.Print("无法初始化本地统计")
 	}
 	return p
 }
@@ -59,6 +73,7 @@ func (p *panel) record(e entry) {
 		}
 	}
 	e.At = time.Now().Unix()
+	p.history.sample(e)
 	p.events = append([]entry{e}, p.events[:min(49, len(p.events))]...)
 	if p.file == "" {
 		return
@@ -151,6 +166,25 @@ func (p *panel) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cross-Origin-Resource-Policy", "same-origin")
 	w.Header().Set("Content-Security-Policy", "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-ancestors 'none'")
+	if digits, found := strings.CutPrefix(r.URL.Path, "/history/"); found {
+		day, err := strconv.ParseInt(digits, 10, 64)
+		if err != nil || day < 0 {
+			http.NotFound(w, r)
+			return
+		}
+		b, err := p.history.read(day)
+		if errors.Is(err, errOutside) {
+			http.NotFound(w, r)
+			return
+		}
+		if err != nil {
+			http.Error(w, "Unavailable", 503)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-ndjson; charset=utf-8")
+		w.Write(b)
+		return
+	}
 	switch r.URL.Path {
 	case "/":
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")

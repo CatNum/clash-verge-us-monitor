@@ -24,10 +24,10 @@ class Tests(unittest.TestCase):
     def test_trigger(self):
         e=m.Events()
         e.receive('Auth success from 127.0.0.1:123 -> ',0)
-        reason,name=e.receive('[TCP] 127.0.0.1:123 --> private.example:443 match Match using '+m.PARENT+'[A]',.401)
+        reason,name=e.receive('[TCP] 127.0.0.1:123 --> private.example:443 match Match using '+m.PARENT+'[A]',.500)
         with patch.object(m,'check',return_value=dict(state='ok',current=name,delay=133)):
             m.handle(reason,name,e.connect_ms)
-        self.assertEqual(self.rows()[0]['connect_ms'],401)
+        self.assertEqual(self.rows()[0]['connect_ms'],500)
         self.assertNotIn('private',m.STATUS.read_text())
         e.receive('[TCP] dial '+m.PARENT+' a --> b error: timeout',1)
         self.assertIsNone(e.connect_ms)

@@ -44,7 +44,7 @@ func findPipe() (string, error) {
 	}
 	return found, nil
 }
-func run(p *panel) error {
+func (c *controller) run() error {
 	pipe, err := findPipe()
 	if err != nil {
 		return err
@@ -55,9 +55,9 @@ func run(p *panel) error {
 		return winio.DialPipeContext(ctx, pipe)
 	}, MaxIdleConnsPerHost: 12, IdleConnTimeout: 20 * time.Second}
 	defer tr.CloseIdleConnections()
-	c := controller{panel: p, client: &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}}
-	p.setClient(c.client)
-	defer p.setClient(nil)
+	c.client = &http.Client{Transport: tr, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	c.panel.setClient(c.client)
+	defer c.panel.setClient(nil)
 	return c.listen()
 }
 func main() {
@@ -72,9 +72,10 @@ func main() {
 	defer windows.CloseHandle(h)
 	p := newPanel(logFile())
 	go p.serve()
-	log.Print("US Monitor  |  建连慢或失败时测速，> 300 ms 或超时才换，候选 ≤ 250 ms。关闭窗口退出。")
+	c := controller{panel: p}
+	log.Print("US Monitor  |  仅建连 ≥ 500 ms 或拨号失败时复测，复测 > 500 ms 或主备均失败时筛选，候选 ≤ 500 ms。关闭窗口退出。")
 	for {
-		if err := run(p); err != nil {
+		if err := c.run(); err != nil {
 			if errors.Is(err, errPaused) {
 				p.record(entry{State: "paused"})
 			} else {

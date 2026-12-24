@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/url"
@@ -18,12 +19,14 @@ import (
 )
 
 const (
-	parent   = "🇺🇸 美国节点"
-	auto     = "♻️ 美国自动故障转移"
-	provider = "US-OnDemand"
-	testURL  = "https://www.gstatic.com/generate_204"
-	trigger  = 300
-	limit    = 250
+	parent           = "🇺🇸 美国节点"
+	auto             = "♻️ 美国自动故障转移"
+	provider         = "US-OnDemand"
+	testURL          = "https://www.gstatic.com/generate_204"
+	switchMS         = 500
+	connectThreshold = 500 * time.Millisecond
+	batchSize        = 8
+	limit            = 500
 )
 
 type controller struct {
@@ -64,6 +67,14 @@ func (c controller) call(p, target string, out any) error {
 	if method == "PUT" && res.StatusCode == 204 {
 		return nil
 	}
+	if strings.Contains(p, "?timeout=") && (res.StatusCode == 503 || res.StatusCode == 504) {
+		kind := "timeout"
+		if res.StatusCode == 503 {
+			data, _ := io.ReadAll(io.LimitReader(res.Body, 4096))
+			kind = category(string(data))
+		}
+		return probeFailure{kind, res.StatusCode}
+	}
 	if res.StatusCode != 200 || out == nil {
 		return status(res.StatusCode)
 	}
@@ -89,28 +100,85 @@ func (c controller) active() (group, error) {
 	}
 	return g, nil
 }
-func (c controller) test(n string) (int, error) {
+
+const backupURL = "https://cp.cloudflare.com/generate_204"
+
+type attempt struct {
+	Target  string `json:"target"`
+	MS      int    `json:"ms,omitempty"`
+	Kind    string `json:"kind,omitempty"`
+	HTTP    int    `json:"http,omitempty"`
+	Elapsed int64  `json:"elapsed"`
+}
+
+func category(text string) string {
+	text = strings.ToLower(text)
+	for _, rule := range [][]string{
+		{"dns", "no such host", "dns lookup", "dns resolve", "dns query", "lookup ", "resolve ip", "resolve error"},
+		{"tls", "tls:", "tls handshake", "x509:", "certificate verify", "ssl handshake"},
+		{"refused", "connection refused", "actively refused"},
+		{"timeout", "timeout", "timed out", "deadline exceeded"},
+		{"reset", "connection reset", "broken pipe", "unexpected eof"},
+		{"network", "no route to host", "network is unreachable", "network is down"},
+	} {
+		for _, signal := range rule[1:] {
+			if strings.Contains(text, signal) {
+				return rule[0]
+			}
+		}
+	}
+	return "unknown"
+}
+
+// 503 不能可靠区分 DNS、TLS 或拒绝连接。只记录内核明确给出的信号。
+type probeFailure struct {
+	kind string
+	code int
+}
+
+func (e probeFailure) Error() string { return e.kind }
+
+func (c controller) measure(n, endpoint string) (a attempt) {
+	start := time.Now()
+	defer func() { a.Elapsed = time.Since(start).Milliseconds() }()
+	a.Target = "gstatic"
+	if endpoint == backupURL {
+		a.Target = "cloudflare"
+	}
 	p, suffix := path(auto), "/delay"
 	if n != auto {
 		p = "/providers/proxies/" + provider + "/" + url.PathEscape(n)
 		suffix = "/healthcheck"
 	}
 	var v struct{ Delay int }
-	err := c.call(p+suffix+"?timeout=3000&expected=204&url="+url.QueryEscape(testURL), "", &v)
-	if errors.Is(err, status(503)) || errors.Is(err, status(504)) {
-		return 0, nil
-	}
+	err := c.call(p+suffix+"?timeout=4000&expected=204&url="+url.QueryEscape(endpoint), "", &v)
 	if err != nil {
-		return 0, err
+		var f probeFailure
+		if errors.As(err, &f) {
+			a.Kind = f.kind
+			a.HTTP = f.code
+		} else {
+			a.Kind = "controller"
+		}
+		return
 	}
 	var state group
 	if err = c.call(p, "", &state); err != nil {
-		return 0, err
+		a.Kind = "controller"
+		return
 	}
-	if !state.Extra[testURL].Alive {
-		return 0, nil
+	check, found := state.Extra[endpoint]
+	switch {
+	case v.Delay <= 0:
+		a.Kind = "unknown"
+	case !found:
+		a.Kind = "controller"
+	case !check.Alive:
+		a.Kind = "unexpected_status"
+	default:
+		a.MS = v.Delay
 	}
-	return v.Delay, nil
+	return
 }
 
 var mult = regexp.MustCompile(`([0-9]+(?:\.[0-9]+)?)\s*倍率`)
@@ -125,11 +193,27 @@ func rate(n string) float64 {
 }
 
 type result struct {
-	name string
-	ms   int
+	name   string
+	ms     int
+	report attempt
 }
 
-func choose(nodes []string, current string, test func(string) (int, error), unchanged func() bool) (result, error) {
+func measureBatch(names []string, test func(string) attempt) []result {
+	output := make([]result, len(names))
+	var wg sync.WaitGroup
+	for i, n := range names {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			a := test(n)
+			output[i] = result{n, a.MS, a}
+		}()
+	}
+	wg.Wait()
+	return output
+}
+
+func choose(nodes []string, current string, test func(string) attempt, unchanged func() bool, archive *history) (result, error) {
 	tiers := map[float64][]string{}
 	var keys []float64
 	for _, n := range nodes {
@@ -144,39 +228,36 @@ func choose(nodes []string, current string, test func(string) (int, error), unch
 	}
 	sort.Float64s(keys)
 	for _, k := range keys {
-		if !unchanged() {
-			return result{}, errChanged
-		}
-		names := tiers[k]
-		output := make([]result, len(names))
-		var wg sync.WaitGroup
-		slots := make(chan struct{}, 12)
-		for i, n := range names {
-			slots <- struct{}{}
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
-				defer func() { <-slots }()
-				if ms, err := test(n); err == nil {
-					output[i] = result{n, ms}
-				}
-			}()
-		}
-		wg.Wait()
-		var best result
-		for _, item := range output {
-			if item.ms > 0 && item.ms <= limit && (best.ms == 0 || item.ms < best.ms) {
-				best = item
+		for start := 0; start < len(tiers[k]); start += batchSize {
+			if !unchanged() {
+				return result{}, errChanged
 			}
-		}
-		if best.ms > 0 {
-			return best, nil
+			names := tiers[k][start:min(start+batchSize, len(tiers[k]))]
+			output := measureBatch(names, test)
+			archive.candidates(output)
+			var best result
+			measured := false
+			for _, item := range output {
+				if item.report.Kind != "controller" {
+					measured = true
+				}
+				if item.ms > 0 && item.ms <= limit && (best.ms == 0 || item.ms < best.ms) {
+					best = item
+				}
+			}
+			if !measured {
+				return result{}, errors.New("无法读取候选测速结果")
+			}
+			if best.ms > 0 {
+				return best, nil
+			}
 		}
 	}
 	return result{}, errEmpty
 }
-func (c controller) check(node string, connectMS int64) (err error) {
-	event := entry{Reason: "slow_connect", ConnectMS: connectMS, State: "selection_changed"}
+
+func (c *controller) check(node string, connectMS int64, dialKind string) (err error) {
+	event := entry{DialKind: dialKind, Reason: "slow_connect", ConnectMS: connectMS, State: "selection_changed"}
 	if node == "" {
 		event.Reason = "dial_failed"
 	}
@@ -204,23 +285,38 @@ func (c controller) check(node string, connectMS int64) (err error) {
 	if node != "" && node != g.Now {
 		return nil
 	}
-	ms, err := c.test(auto)
-	if err != nil {
-		return err
+	unchanged := func() bool {
+		live, e := c.active()
+		return e == nil && live.Now == g.Now && slices.Equal(live.All, g.All)
 	}
+	event.Checked = g.Now
+	for _, endpoint := range []string{testURL, backupURL} {
+		a := c.measure(auto, endpoint)
+		event.Attempts = append(event.Attempts, a)
+		if a.Kind == "controller" {
+			return errors.New("本机测速接口不可用")
+		}
+		if !unchanged() {
+			return errChanged
+		}
+		if a.MS > 0 {
+			break
+		}
+	}
+	ms := event.Attempts[len(event.Attempts)-1].MS
 	event.Current = g.Now
 	event.Delay = ms
-	if ms > 0 && ms <= trigger {
+	if ms > 0 && ms <= switchMS {
 		event.State = "ok"
 		log.Printf("%s 测速 %d ms，继续使用", g.Now, ms)
 		return nil
 	}
 	log.Printf("%s 测速 %d ms（0 表示失败），筛选候选", g.Now, ms)
-	unchanged := func() bool {
-		live, e := c.active()
-		return e == nil && live.Now == g.Now && slices.Equal(live.All, g.All)
+	var archive *history
+	if c.panel != nil {
+		archive = c.panel.history
 	}
-	best, err := choose(g.All, g.Now, c.test, unchanged)
+	best, err := choose(g.All, g.Now, func(n string) attempt { return c.measure(n, testURL) }, unchanged, archive)
 	if err != nil {
 		return err
 	}
@@ -248,6 +344,7 @@ func (c controller) check(node string, connectMS int64) (err error) {
 }
 
 type starts struct {
+	dialKind  string
 	ports     map[string]time.Time
 	connectMS int64
 }
@@ -258,6 +355,7 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 	}
 	m := times.ports
 	times.connectMS = 0
+	times.dialKind = ""
 	if strings.HasPrefix(s, "Auth success from ") {
 		fields := strings.Fields(s)
 		if len(fields) > 3 {
@@ -272,6 +370,8 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 		return "", false
 	}
 	if strings.HasPrefix(s, "[TCP] dial "+parent+" ") || strings.HasPrefix(s, "[TCP] dial "+auto+" ") {
+		_, detail, _ := strings.Cut(s, " error: ")
+		times.dialKind = category(detail)
 		return "", true
 	}
 	if !strings.HasPrefix(s, "[TCP] ") || !strings.Contains(s, " --> ") {
@@ -281,18 +381,18 @@ func (times *starts) event(s string, now time.Time) (string, bool) {
 	src, _, _ := strings.Cut(fields[1], "(")
 	t, found := m[src]
 	delete(m, src)
-	if !found || now.Sub(t) <= trigger*time.Millisecond || now.Sub(t) > time.Minute {
-		return "", false
-	}
 	for _, name := range []string{parent, auto} {
 		if _, n, ok := strings.Cut(s, " using "+name+"["); ok && strings.HasSuffix(n, "]") {
+			if !found || now.Sub(t) < connectThreshold || now.Sub(t) > time.Minute {
+				return "", false
+			}
 			times.connectMS = now.Sub(t).Milliseconds()
 			return strings.TrimSuffix(n, "]"), true
 		}
 	}
 	return "", false
 }
-func (c controller) listen() error {
+func (c *controller) listen() error {
 	g, err := c.active()
 	if err != nil {
 		return err
@@ -317,18 +417,19 @@ func (c controller) listen() error {
 		if err = dec.Decode(&v); err != nil {
 			return err
 		}
-		node, ok := times.event(v.Payload, time.Now())
+		now := time.Now()
+		node, ok := times.event(v.Payload, now)
 		if !ok {
 			continue
 		}
 		select {
 		case busy <- struct{}{}:
-			connectMS := times.connectMS
+			connectMS, dialKind := times.connectMS, times.dialKind
 			wg.Add(1)
 			go func() {
 				defer wg.Done()
 				defer func() { <-busy }()
-				if e := c.check(node, connectMS); e != nil {
+				if e := c.check(node, connectMS, dialKind); e != nil {
 					log.Print(e)
 				}
 			}()

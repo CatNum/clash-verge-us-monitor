@@ -18,3 +18,4 @@ clash-verge.yaml
 verge.yaml
 dns_config.yaml
 *.local.*
+statistics/
