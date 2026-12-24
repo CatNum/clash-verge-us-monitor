@@ -402,8 +402,8 @@ PAGE = r"""<!doctype html>
 body{margin:0;color:var(--ink);background:var(--bg);font:14px/1.5 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
 main{width:min(1000px,calc(100vw - 40px));margin:28px auto 60px;background:var(--surface);border:1px solid var(--edge);border-radius:22px;padding:25px 30px;box-shadow:0 12px 42px #15365a0a}
 h1,h2,h3,p{margin:0}h1{font-size:clamp(18px,3vw,25px);font-weight:600;overflow-wrap:anywhere}h2,summary{font-size:16px;font-weight:600}
-header,section,.flex,.toolbar,.metrics,.legend,nav,summary,.loghead,label{display:flex;align-items:center;gap:10px}
-header,section,.toolbar,.loghead,.apart{justify-content:space-between}
+header,section,.flex,.legend,nav,summary,.loghead,label{display:flex;align-items:center;gap:10px}
+header,section,.loghead,.apart{justify-content:space-between}
 header,.sub,.legend,.loghead,.hint{font-size:12px;color:var(--sub)}
 header span{display:flex;align-items:center;gap:7px;font-size:13px}
 header svg{color:var(--accent,var(--sub));width:19px;height:19px}
@@ -420,19 +420,13 @@ button,select,input[type=datetime-local]{border-radius:7px;border:1px solid var(
 button:disabled{opacity:.38;cursor:default}button:not(:disabled):hover{color:var(--blue);border-color:var(--blue)}
 button:focus-visible,summary:focus-visible,select:focus-visible,input:focus-visible,#plot:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .toolbar,details{border-top:1px solid var(--edge);padding-top:18px}
-.toolbar,.legend,#custom{flex-wrap:wrap}
+.legend,.loghead{flex-wrap:wrap}
 nav{gap:3px;border-radius:9px;background:var(--soft);padding:3px}
 nav button{background:none;border-color:transparent;color:var(--sub);font-size:13px;white-space:nowrap}
 nav button[aria-pressed=true]{color:var(--blue);font-weight:600;background:var(--surface);border-color:var(--edge);box-shadow:0 1px 3px #0e26450b}
-#custom{margin:12px 0;color:var(--sub);justify-content:end;font-size:13px}
 [hidden]{display:none!important}
-.metrics{margin:20px 0 6px;gap:0}
-.metrics div{flex:1;border-left:1px solid var(--edge);padding-left:clamp(14px,3.5vw,42px)}
-.metrics div:first-child{padding:0;border:0}
-.metrics strong{display:block;line-height:1.4;font-size:clamp(19px,3vw,27px);font-weight:600}
-.metrics span{font-size:13px;color:var(--sub)}
 #coverage{min-height:19px}
-.chartTitle{margin-top:22px;flex-wrap:wrap}
+.chartTitle{margin-top:22px}
 .chartTitle h2{font-size:15px}
 .legend{gap:15px}
 .legend span::before{content:"";display:inline-block;background:var(--tone);width:14px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
@@ -475,12 +469,11 @@ li[data-kind=no_candidate],li[data-kind=disconnected],li[data-kind=controller_er
 @media(max-width:700px){
 main{width:100%;padding:18px 15px;margin:0;border:0;border-radius:0;box-shadow:none}
 body{background:var(--surface)}nav{width:100%;justify-content:space-between;gap:0}nav button{padding:6px 3px;flex:1;font-size:12px}
-.metrics{flex-wrap:wrap;row-gap:14px}.metrics div{flex:0 0 50%}.metrics div:nth-child(3){padding:0;border:0}
-#custom{justify-content:start}.legend{gap:10px}
-#detail{padding:10px}.chartTitle{gap:5px}#route{font-size:13px}
+.legend{gap:10px}
+#detail{padding:10px}#route{font-size:13px}
 th,td{padding:8px 5px}td:last-child{min-width:0}
 }
-.reportbar,.filters{flex-wrap:wrap}
+.filters{flex-wrap:wrap;margin-top:12px}
 #search{border:1px solid var(--edge);border-radius:7px;font-size:13px;width:135px;background:var(--surface);padding:6px 10px}
 .scroll{max-height:392px}
 th,td{padding:10px 8px}
@@ -502,50 +495,46 @@ sup{font-size:11px;color:var(--sub);margin-left:2px}
 .scale i:nth-child(2){background:var(--warm)}
 .scale i:nth-child(3){background:var(--hot)}
 @media(max-width:700px){.filters{gap:5px;width:100%}#search{min-width:75px;width:0;flex:1}.filters select{padding:6px 4px}td.node{max-width:126px}td,th{padding:8px 6px}.meter{width:31px}td:has(.meter){min-width:101px}}
-#globalRange{margin-left:auto}
-#globalInfo{display:flex;align-items:center;gap:10px;justify-content:flex-end;font-size:12px;color:var(--sub);flex-wrap:wrap}
-#globalInfo:not(:has(button:not([hidden]))):has(#globalDates:empty){display:none}
-#globalInfo>*:empty{display:none}
-#resetAll,#follow{color:var(--blue);background:var(--wash);border:0;font-size:12px}
-#globalInfo{margin-top:6px}
+.rangeRow{display:grid;align-items:center;grid-template-columns:minmax(0,1fr) auto auto;column-gap:18px;row-gap:6px}
+.rangeRow nav{grid-column:3;grid-row:1}
+.rangeRow h2{grid-column:1;grid-row:1}
+.follow{grid-column:2;grid-row:1;font-size:13px;color:var(--sub);white-space:nowrap;min-height:30px}
+.follow input{margin:0;width:15px;height:15px;cursor:pointer}
+.follow:hover,.rangeRow.independent .follow{color:var(--blue)}
+.rangeDates{grid-column:1/-1;justify-self:end;font-size:12px;color:var(--blue)}
+.rangeDates:empty{display:none}
+#resetAll{grid-row:1;grid-column:2;color:var(--blue);background:var(--wash);border:0;font-size:12px}
 .overview{margin-top:18px}
-.scope{display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:12px;font-weight:400;line-height:1.4;padding:4px 8px;background:var(--soft);border:1px solid transparent;max-width:100%}
-.scope::after{content:'';width:5px;height:5px;flex-shrink:0;border:solid currentColor;border-width:0 1.4px 1.4px 0;transform:rotate(45deg);margin:0 2px 3px 1px}
-.scope.independent{background:var(--wash);color:var(--blue)}
-.metrics{margin-top:12px;align-items:flex-start}
-.metrics div{min-width:0}
-.metrics .scope{background:transparent;gap:5px;padding:3px 0;font-size:13px;border:0;text-align:left}
-.metrics .scope .value:empty{display:none}
-.metrics .scope.independent .value{display:block;color:var(--blue);font-size:11px}
-.metrics .scope.independent{flex-wrap:wrap}
-.metrics .scope.independent .value{order:3;flex-basis:100%}
-.metrics .scope.independent::after{order:2}
-.metrics div{display:flex;flex-direction:column;align-items:flex-start}
-.metrics strong{margin-top:auto}
-.metrics{align-items:stretch}
-.scope:hover,button.scope:not(:disabled):hover{border-color:transparent;background:var(--wash)}
-#picker{border:1px solid var(--edge);border-radius:18px;padding:22px;width:min(440px,94vw);color:var(--ink);background:var(--surface);box-shadow:0 16px 65px #101f3530}
-#picker::backdrop{background:#0c1f3e55}
-#choices{margin:18px 0 10px;display:flex;flex-wrap:wrap;gap:6px}
-#choices button{flex:1;white-space:nowrap;padding:6px 4px}
-#choices [aria-pressed=true],#apply{background:var(--blue);color:var(--surface);border-color:var(--blue)}
-#follow{width:100%;padding:8px}
-#custom{margin:18px 0 0;padding-top:16px;border-top:1px solid var(--edge)}
-#custom label{display:flex;justify-content:space-between;margin:10px 0;cursor:auto}
-#custom input{width:75%;min-width:0}
-#custom .flex{justify-content:end;margin-top:12px}
-#dateError{color:var(--hot)}
-#pickerTitle{font-size:16px}
+.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin:18px 0 12px;row-gap:16px}
+.metrics>div+div{border-left:1px solid var(--edge);padding-left:clamp(16px,3vw,34px)}
+.metrics dt{color:var(--sub);font-size:13px}
+.metrics dd{margin:4px 0 0;font-size:clamp(19px,2.5vw,25px);font-weight:600;line-height:1.3;overflow-wrap:anywhere}
+#custom{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;margin:4px 0 8px;align-items:center;justify-content:flex-end;color:var(--sub);font-size:13px}
+#custom label{cursor:auto}
+#custom input{min-width:0}
+#apply{background:var(--blue);color:var(--surface);border-color:var(--blue)}
+#dateError{color:var(--hot);width:100%;text-align:right}
+#dateError:empty{display:none}
 #coverage{margin-top:8px}
-.chartTitle .flex,.reportbar .flex,.loghead{flex-wrap:wrap}
-@media(max-width:700px){
- #globalRange{margin-left:0}
- .metrics div{flex:0 0 50%}
- .metrics .scope{font-size:12px}
- .metrics .scope.independent .value{font-size:11px}
- .filters{flex:1 1 300px}
+.chartTitle+.legend{margin-top:10px;justify-content:flex-end}
+#recent .rangeRow{margin-top:12px}
+@media(max-width:880px){
+ .rangeRow{grid-template-columns:minmax(0,1fr) auto;gap:6px 10px}
+ .rangeRow nav{grid-column:1/-1;grid-row:2;width:100%;justify-content:space-between}
+ .rangeRow nav button{flex:1}
+ .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .metrics>div:nth-child(odd){padding-left:0;border:0}
+ .rangeDates{justify-self:start}
+ #custom{justify-content:flex-start}
+ #custom label{width:100%}
+ #custom input{flex:1;padding:5px}
+ #dateError{text-align:left}
  .filters #search{min-width:70px}
- #custom input{width:78%;padding:5px 3px}
+}
+@media(max-width:380px){
+ .rangeRow nav{display:grid;grid-template-columns:repeat(3,1fr)}
+ .metrics dd{font-size:17px}
+ .follow{font-size:12px}
 }
 #faults{margin-top:14px;padding-top:12px}
 #faults summary{font-size:14px}
@@ -556,7 +545,6 @@ sup{font-size:11px;color:var(--sub);margin-left:2px}
 #pageControls{justify-content:flex-end;margin-top:9px}
 li[data-kind="probe_error"]{--mark:var(--hot)}
 li .diagnosis{color:var(--warm)}
-.loghead{flex-wrap:wrap}
 .viewTools{margin-top:16px;flex-wrap:wrap}
 #views{background:var(--soft);gap:2px;padding:3px;border-radius:9px}
 #views button{display:flex;align-items:center;gap:6px;color:var(--sub);border-color:transparent;background:transparent;padding:5px 11px}
@@ -601,8 +589,9 @@ button.barGrid:focus-visible{outline-offset:-2px}
 <header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>当前节点</span><time>读取中…</time></header>
 <section aria-live="polite"><h1>—</h1><output aria-label="最近延迟"><bdi>—</bdi><small hidden>ms</small></output></section>
 <div id="stats">
-<div class="toolbar">
+<div class="toolbar rangeRow" data-scope="global">
 <h2>全局时间范围</h2>
+<button id="resetAll" hidden>全部跟随全局</button>
 <nav id="globalRange" aria-label="全局时间范围">
 <button data-sec="900">15 分钟</button>
 <button data-sec="3600" aria-pressed="true">1 小时</button>
@@ -612,30 +601,23 @@ button.barGrid:focus-visible{outline-offset:-2px}
 <button data-sec="0">自定义</button>
 </nav>
 </div>
-<div id="globalInfo"><span id="globalDates"></span><span id="separate"></span><button id="resetAll" hidden>全部跟随全局</button></div>
-<dialog id="picker" aria-labelledby="pickerTitle">
-<h2 id="pickerTitle">选择时间范围</h2>
-<div id="choices"></div>
-<button id="follow" type="button">跟随全局</button>
-<form id="custom">
-<h3>自定义时间</h3>
+<form id="custom" hidden>
 <label>开始<input type="datetime-local" id="from" required></label>
 <label>结束<input type="datetime-local" id="to" required></label>
 <p id="dateError" role="alert"></p>
 <div class="flex"><button id="cancel" type="button">取消</button><button id="apply">应用范围</button></div>
 </form>
-</dialog>
-<div class="overview flex"><h2>切换统计</h2><button type="button" class="scope" aria-haspopup="dialog" data-scope="overview"><span class="value"></span></button></div>
+<div class="overview rangeRow" data-scope="overview"><h2>切换统计</h2></div>
 <div id="error" role="alert" style="color:var(--hot)"></div>
-<div class="metrics">
-<div><button type="button" class="scope" aria-haspopup="dialog" data-scope="total">切换次数<span class="value"></span></button><strong id="total">—</strong></div>
-<div><button type="button" class="scope" aria-haspopup="dialog" data-scope="frequency">切换频率 · 次/小时<span class="value"></span></button><strong id="frequency">—</strong></div>
-<div><button type="button" class="scope" aria-haspopup="dialog" data-scope="average">平均切换间隔<span class="value"></span></button><strong id="average">—</strong></div>
-<div><button type="button" class="scope" aria-haspopup="dialog" data-scope="distinct">切入节点数<span class="value"></span></button><strong id="distinct">—</strong></div>
-</div>
+<dl class="metrics" aria-label="切换统计">
+<div><dt>切换次数</dt><dd id="total">—</dd></div>
+<div><dt>切换频率 · 次/小时</dt><dd id="frequency">—</dd></div>
+<div><dt>平均切换间隔</dt><dd id="average">—</dd></div>
+<div><dt>切入节点数</dt><dd id="distinct">—</dd></div>
+</dl>
 <p id="coverage" class="hint"></p>
-<div class="flex apart chartTitle"><div class="flex"><h2>延迟与切换 <small class="sub">ms</small></h2><button type="button" class="scope" aria-haspopup="dialog" data-scope="chart"><span class="value"></span></button></div>
-<div class="legend"><span>节点延迟</span><span>切入新节点</span><span>切换前</span></div></div>
+<div class="rangeRow chartTitle" data-scope="chart"><h2>延迟与切换 <small class="sub">ms</small></h2></div>
+<div class="legend"><span>节点延迟</span><span>切入新节点</span><span>切换前</span></div>
 <div id="plot" tabindex="0" aria-label="节点延迟时间图，左右方向键逐次查看切换，拖选时间段放大">
 <svg role="img" aria-label="时间与延迟折线图"></svg>
 <div id="emptyPlot" hidden>这段时间没有测速记录</div>
@@ -646,12 +628,12 @@ button.barGrid:focus-visible{outline-offset:-2px}
 </div>
 <div class="hint">悬停或点选查看节点，横向拖选只放大此图，选择“跟随全局”还原。橙色虚线为 500 ms 阈值，测速失败不记为 0 ms。</div>
 <div id="usage">
-<div class="flex apart reportbar"><div class="flex"><h2>节点稳定性</h2><button type="button" class="scope" aria-haspopup="dialog" data-scope="stability"><span class="value"></span></button></div>
+<div class="rangeRow" data-scope="stability"><h2>节点稳定性</h2></div>
 <div class="flex filters">
 <input id="search" type="search" placeholder="查找节点" aria-label="查找节点">
 <select id="source" aria-label="测速场景"><option value="live">在用节点</option><option value="candidate">候选节点</option></select>
 <select id="grouping" aria-label="按时间分组"><option value="all">所选时段</option><option value="hour">按小时</option><option value="day">按天</option></select>
-</div></div>
+</div>
 <p class="hint" id="reasonText"></p>
 <div class="flex apart viewTools">
 <div class="flex" role="group" aria-label="节点稳定性视图" id="views">
@@ -710,7 +692,8 @@ button.barGrid:focus-visible{outline-offset:-2px}
 </div>
 <details open id="recent">
 <summary>最近事件 <span id="count"></span></summary>
-<div class="loghead"><div class="flex">本机保留最近 50 条<button type="button" class="scope" aria-haspopup="dialog" data-scope="events"><span class="value"></span></button></div><div class="flex"><label><input type="checkbox" id="errorsOnly">只看测速异常</label><label><input type="checkbox" id="only">只看切换</label></div></div>
+<div class="rangeRow" data-scope="events"><span class="sub">本机保留最近 50 条</span></div>
+<div class="loghead"><div class="flex"><label><input type="checkbox" id="errorsOnly">只看测速异常</label><label><input type="checkbox" id="only">只看切换</label></div></div>
 <ol aria-label="监控日志" tabindex="0"></ol>
 <p id="empty" hidden>暂无记录</p>
 </details>
@@ -883,14 +866,17 @@ function duration(s){
   return Math.floor(s/3600)+' 时 '+Math.floor(s%3600/60)+' 分';
 }
 // A range is a rolling duration (seconds) or a fixed half-open [from,to) interval.
-const metrics=['total','frequency','average','distinct'];
-const scopes=['overview','chart','stability','events',...metrics];
-const titles={global:'全局',overview:'切换统计',chart:'延迟与切换',stability:'节点稳定性',events:'最近事件',
-  total:'切换次数',frequency:'切换频率',average:'平均切换间隔',distinct:'切入节点数'};
+const scopes=['overview','chart','stability','events'];
+const titles={global:'全局',overview:'切换统计',chart:'延迟与切换',stability:'节点稳定性',events:'最近事件'};
 const presets=new Map([[900,'15 分钟'],[3600,'1 小时'],[21600,'6 小时'],[86400,'24 小时'],[604800,'7 天']]);
-function parentOf(id){return metrics.includes(id)?'overview':'global'}
 function effective(ranges,id){
-  return ranges[id]??ranges[parentOf(id)]??ranges.global;
+  return ranges[id]??ranges.global;
+}
+function setRange(ranges,id,value){
+  if(id==='reset'){
+    for(const scope of scopes)delete ranges[scope];
+  }else if(value===null)delete ranges[id];
+  else ranges[id]=value;
 }
 function bounds(value,t){
   return Array.isArray(value)?value:[t+1-value,t+1];
@@ -913,90 +899,103 @@ function summaryFor(entries,window,since,t){
 }
 const ranges={global:3600};
 const cache=new Map();
-let seq=0,start,end,records=[],switches=[],samples=[],selected=null,editing='global';
-const picker=$('#picker');
+let seq=0,start,end,records=[],switches=[],samples=[],selected=null,editing=null;
+const custom=$('#custom');
 function caption(value){
   if(!Array.isArray(value))return presets.get(value);
   return dateTime(value[0])+' – '+(day(value[0])===day(value[1])?clock(value[1]):dateTime(value[1]));
 }
-function showRanges(){
-  const global=ranges.global;
-  for(const btn of document.querySelectorAll('#globalRange button')){
-    btn.setAttribute('aria-pressed',String(+btn.dataset.sec===(Array.isArray(global)?0:global)));
+const controls=new Map();
+for(const row of document.querySelectorAll('.rangeRow')){
+  const id=row.dataset.scope;
+  const nav=id==='global'?$('#globalRange'):$('#globalRange').cloneNode(true);
+  let follow;
+  if(id!=='global'){
+    nav.id=id+'Range';
+    nav.setAttribute('aria-label',titles[id]+'时间范围');
+    const label=document.createElement('label');
+    label.className='follow';
+    follow=document.createElement('input');
+    follow.type='checkbox';
+    const text='跟随全局';
+    follow.setAttribute('aria-label',titles[id]+'，'+text);
+    follow.onchange=()=>updateRange(id,follow.checked?null:effective(ranges,id));
+    label.append(follow,text);
+    row.append(label,nav);
   }
-  $('#globalDates').textContent=Array.isArray(global)?caption(global):'';
+  const dates=document.createElement('span');
+  dates.className='rangeDates';
+  row.append(dates);
+  const buttons=nav.querySelectorAll('button');
+  for(const btn of buttons){
+    const seconds=+btn.dataset.sec;
+    if(seconds)btn.onclick=()=>updateRange(id,seconds);
+    else{
+      btn.setAttribute('aria-controls','custom');
+      btn.setAttribute('aria-expanded','false');
+      btn.onclick=()=>editing===id?closeCustom():openCustom(id);
+    }
+  }
+  controls.set(id,{row,buttons,dates,follow,customButton:nav.querySelector('[data-sec="0"]')});
+}
+function showRanges(){
+  for(const [id,{row,buttons,dates,follow}] of controls){
+    const value=effective(ranges,id),fixed=Array.isArray(value);
+    for(const btn of buttons)btn.setAttribute('aria-pressed',String(+btn.dataset.sec===(fixed?0:value)));
+    if(follow){
+      follow.checked=ranges[id]==null;
+      follow.title=caption(value);
+      row.classList.toggle('independent',!follow.checked);
+    }
+    dates.textContent=fixed&&ranges[id]!=null?caption(value):'';
+  }
   const count=scopes.filter(id=>ranges[id]!=null).length;
   $('#resetAll').hidden=!count;
-  $('#separate').textContent=count?count+' 项单独设置':'';
-  for(const id of scopes){
-    const button=$('[data-scope="'+id+'"]');
-    const own=ranges[id]!=null, metric=metrics.includes(id);
-    const text=own?caption(ranges[id]):metric?'跟随切换统计':'跟随全局';
-    button.classList.toggle('independent',own);
-    button.querySelector('.value').textContent=metric&&!own?'':text;
-    button.title=titles[id]+' · '+text+(own?'':'（'+caption(effective(ranges,id))+'）');
-    button.setAttribute('aria-label',titles[id]+'时间范围，'+text);
-  }
+  $('#resetAll').textContent='全部跟随全局（'+count+'）';
 }
 function updateRange(id,value){
-  if(['stability','global','reset'].includes(id))pageIndex=0;
-  const old=effective(ranges,'chart');
-  if(id==='reset'){
-    for(const scope of scopes)delete ranges[scope];
-  }else if(value===null)delete ranges[id];
-  else ranges[id]=value;
+  closeCustom();
+  const old=effective(ranges,'chart'),oldStability=effective(ranges,'stability');
+  setRange(ranges,id,value);
   if(old!==effective(ranges,'chart'))selected=null;
+  if(oldStability!==effective(ranges,'stability'))pageIndex=0;
   showRanges();
   render(rows);
   loadStats();
 }
-function openPicker(id){
+function closeCustom(){
+  if(editing===null)return;
+  const {customButton}=controls.get(editing);
+  customButton.setAttribute('aria-expanded','false');
+  if(custom.contains(document.activeElement))customButton.focus({preventScroll:true});
+  custom.hidden=true;
+  editing=null;
+}
+function openCustom(id){
+  closeCustom();
   editing=id;
-  const value=effective(ranges,id),[a,b]=bounds(value,now());
-  $('#pickerTitle').textContent=titles[id]+'时间范围';
-  $('#follow').hidden=id==='global';
-  if(id!=='global'){
-    const p=parentOf(id);
-    $('#follow').textContent='跟随'+titles[p]+' · '+caption(effective(ranges,p));
-  }
+  const {row,customButton}=controls.get(id);
+  const [a,b]=bounds(effective(ranges,id),now());
   $('#from').value=asInput(Math.floor(a/60)*60);
   $('#to').value=asInput(Math.ceil(b/60)*60);
   $('#dateError').textContent='';
-  for(const btn of document.querySelectorAll('#choices button')){
-    btn.setAttribute('aria-pressed',String(+btn.dataset.sec===value&&ranges[id]!=null));
-  }
-  picker.showModal();
+  custom.setAttribute('aria-label',titles[id]+'自定义时间');
+  customButton.setAttribute('aria-expanded','true');
+  row.append(custom);
+  custom.hidden=false;
+  $('#from').focus({preventScroll:true});
+  custom.scrollIntoView({block:'nearest'});
 }
-function apply(value){
-  picker.close();
-  updateRange(editing,value);
-}
-for(const btn of document.querySelectorAll('#globalRange button')){
-  const seconds=+btn.dataset.sec;
-  btn.onclick=()=>seconds?updateRange('global',seconds):openPicker('global');
-  if(seconds){
-    const choice=btn.cloneNode(true);
-    choice.onclick=()=>apply(seconds);
-    $('#choices').append(choice);
-  }
-}
-for(const btn of document.querySelectorAll('[data-scope]'))btn.onclick=()=>openPicker(btn.dataset.scope);
 $('#resetAll').onclick=()=>updateRange('reset');
-$('#follow').onclick=()=>apply(null);
-$('#cancel').onclick=()=>picker.close();
-picker.addEventListener('click',e=>{
-  if(e.target===picker){
-    const box=picker.getBoundingClientRect();
-    if(e.clientX<box.left||e.clientX>box.right||e.clientY<box.top||e.clientY>box.bottom)picker.close();
-  }
-});
-$('#custom').onsubmit=ev=>{
+$('#cancel').onclick=closeCustom;
+custom.onkeydown=ev=>{if(ev.key==='Escape')closeCustom()};
+custom.onsubmit=ev=>{
   ev.preventDefault();
   const value=[Date.parse($('#from').value)/1000,Date.parse($('#to').value)/1000];
   if(!validRange(value,now())){
     $('#dateError').textContent='请选择最近 30 天内的有效起止时间。';return;
   }
-  apply(value);
+  updateRange(editing,value);
 };
 showRanges();
 
@@ -1028,17 +1027,11 @@ async function loadStats(){
     $('#error').textContent='';
     data.sort((a,b)=>a.at-b.at);
     const changes=data.filter(e=>e.state==='switched');
-    const reports=new Map();
-    for(const id of metrics){
-      const win=windows[id],key=win.join(',');
-      if(!reports.has(key))reports.set(key,summaryFor(changes,win,since,t));
-      $('#'+id).textContent=reports.get(key)[id];
-      $('#'+id).title=dateTime(win[0])+' 至 '+dateTime(win[1])+
-        (since>=win[1]?' · 暂无记录':since>win[0]?' · 记录始于 '+dateTime(since):'');
-    }
-    const [a,b]=windows.overview,frequency=windows.frequency;
+    const [a,b]=windows.overview;
+    const report=summaryFor(changes,windows.overview,since,t);
+    for(const [id,value] of Object.entries(report))$('#'+id).textContent=value;
     $('#coverage').textContent='切换统计 '+dateTime(a)+' 至 '+dateTime(b)+
-      (since>=frequency[1]?' · 频率所选时段暂无记录':since>frequency[0]?' · 频率从 '+dateTime(since)+' 起折算':' · 频率按所选时长折算');
+      (since>=b?' · 所选时段暂无记录':since>a?' · 频率从 '+dateTime(since)+' 起折算':' · 频率按所选时长折算');
     [start,end]=windows.chart;
     samples=data.filter(e=>within(e,windows.chart)&&['ok','no_candidate','switched'].includes(e.state));
     switches=samples.filter(e=>e.state==='switched');
