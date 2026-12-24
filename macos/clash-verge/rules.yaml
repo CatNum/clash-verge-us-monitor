@@ -1,0 +1,7 @@
+prepend:
+- GEOSITE,youku,DIRECT
+- PROCESS-PATH-REGEX,^/Applications/优酷[.]app/.*,DIRECT
+- DOMAIN-SUFFIX,rds.amazonaws.com,DIRECT
+- PROCESS-PATH-REGEX,^/Applications/Lark[.]app/.*,DIRECT
+append: []
+delete: []

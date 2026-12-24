@@ -1,0 +1,7 @@
+prepend:
+- GEOSITE,youku,DIRECT
+- DOMAIN-SUFFIX,rds.amazonaws.com,DIRECT
+- PROCESS-NAME,Youku.exe,DIRECT
+- PROCESS-NAME,Lark.exe,DIRECT
+append: []
+delete: []

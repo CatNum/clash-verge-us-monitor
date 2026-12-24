@@ -1,0 +1,20 @@
+verge:
+  clash_core: verge-mihomo
+  enable_auto_delay_detection: false
+  enable_system_proxy: true
+  enable_tun_mode: true
+  enable_auto_launch: true
+  enable_dns_settings: false
+mihomo:
+  mode: rule
+  mixed-port: 7890
+  log-level: info
+  allow-lan: false
+  ipv6: true
+  unified-delay: true
+  tcp-concurrent: true
+  tun:
+    stack: gvisor
+    auto-route: true
+    auto-detect-interface: true
+    strict-route: false

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>节点延迟</title><link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;--bg:#edf2f7;--surface:#fff;--ink:#18293f;--sub:#586e83;--edge:#dce5ef;--tone:#087b67;--warm:#ab5f06;--hot:#c13e32}
+@media(prefers-color-scheme:dark){:root{--bg:#111923;--surface:#1c2838;--ink:#f0f6ff;--sub:#afc1d5;--edge:#304359;--tone:#68ddbd;--warm:#ffbf68;--hot:#ff9483}}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:normal 14px -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft Yahei",sans-serif;font-variant-numeric:tabular-nums}
+main{width:min(508px,calc(100vw - 32px));padding:24px 28px 25px;border:1px solid var(--edge);border-radius:22px;background:var(--surface);box-shadow:0 10px 35px #1b365410,0 2px 5px #1b365406}
+header,section,span{display:flex;align-items:center}
+section,header{justify-content:space-between;gap:14px}
+header{color:var(--sub);font-size:13px;margin-bottom:14px}
+span{gap:7px;white-space:nowrap}
+svg{color:var(--accent,var(--sub));width:19px;height:19px}
+h1{font-size:clamp(18px,5.1vw,25px);font-weight:600;line-height:1.35;margin:0;overflow-wrap:anywhere}
+output{font-size:clamp(34px,9vw,48px);color:var(--accent,var(--sub));font-weight:600;line-height:1.1;letter-spacing:-.04em;white-space:nowrap}
+small{font-size:16px;font-weight:500;letter-spacing:0;margin-left:5px}
+main[data-state="ok"]{--accent:var(--tone)}
+main[data-state="warm"]{--accent:var(--warm)}
+main[data-state="hot"]{--accent:var(--hot)}
+main[data-state="hot"] output:has(small[hidden]){font-size:21px}
+@media(max-width:420px),(max-height:165px){main{width:100%;border-radius:0;padding:18px;box-shadow:none;border:0}body{background:var(--surface)}header{margin-bottom:10px}}
+@media(max-width:335px){main{padding:14px}h1{font-size:16px}header{font-size:12px}output{font-size:28px}small{font-size:13px}section{gap:8px}}
+details{border-top:1px solid var(--edge);margin-top:20px}
+summary{cursor:pointer;display:flex;align-items:center;gap:8px;padding-top:17px;font-size:14px;font-weight:600;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:6px;height:6px;transform:rotate(45deg);border-right:1.7px solid var(--sub);border-bottom:1.7px solid var(--sub);margin:0 4px 3px auto}
+details[open] summary::after{transform:rotate(225deg);margin-bottom:-3px}
+#count{font-weight:500;color:var(--sub);font-size:12px}
+.loghead{display:flex;justify-content:space-between;align-items:center;color:var(--sub);font-size:12px;margin:12px 0 4px}
+label{display:flex;gap:5px;align-items:center;cursor:pointer;padding:3px 0}
+input{margin:0;accent-color:var(--tone)}
+ol{padding:0;margin:0 -6px 0 0;max-height:min(320px,45vh);overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+li{display:grid;grid-template-columns:12px 1fr auto;align-items:baseline;column-gap:7px;padding:12px 8px 12px 0;font-size:13px;line-height:1.5}
+li+li{border-top:1px solid var(--edge)}
+li::before{content:"";width:7px;height:7px;align-self:start;margin:6px 0 0 2px;border-radius:50%;background:var(--mark,var(--sub))}
+li b{font-weight:550}
+li time{color:var(--sub);font-size:12px;white-space:nowrap}
+li p{grid-column:2/-1;color:var(--sub);margin:4px 0 0;overflow-wrap:anywhere}
+li[data-kind="ok"]{--mark:var(--tone)}
+li[data-kind="switched"]{--mark:light-dark(#315ac9,#90b9ff)}
+li[data-kind="no_candidate"],li[data-kind="disconnected"],li[data-kind="controller_error"]{--mark:var(--hot)}
+#empty{text-align:center;color:var(--sub);font-size:13px;padding:15px 0 5px}
+@media(max-height:250px){body{align-items:start}details{margin-top:8px}summary{padding-top:9px}}
+</style></head>
+<body><main>
+<header><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12h5l4-9 4 18 4-9h5"/></svg>当前节点</span><time>读取中…</time></header>
+<section aria-live="polite"><h1>—</h1><output aria-label="最近延迟"><bdi>—</bdi><small hidden>ms</small></output></section>
+<details open>
+<summary>最近事件 <span id="count"></span></summary>
+<div class="loghead">本机保留最近 50 条<label><input type="checkbox" id="only">只看切换</label></div>
+<ol aria-label="监控日志" tabindex="0"></ol>
+<p id="empty" hidden>暂无记录</p>
+</details>
+</main>
+<script>
+const $=s=>document.querySelector(s);
+let rows=[], previous='';
+function stampAt(at){
+  const t=new Date(at*1000),pad=n=>String(n).padStart(2,'0');
+  const date=t.toDateString()===new Date().toDateString()?'':(t.getMonth()+1)+'月'+t.getDate()+'日 ';
+  return date+[t.getHours(),t.getMinutes(),t.getSeconds()].map(pad).join(':');
+}
+function describe(e){
+  const reason={slow_connect:e.connect_ms?'建连 '+e.connect_ms+' ms':'建连慢',dial_failed:'建连失败'}[e.reason];
+  const delay=n=>n>0?n+' ms':'测速失败';
+  const name=s=>(s||'').replace(/^🇺🇸\s*/,'');
+  const cause=reason?reason+'，':'';
+  switch(e.state){
+    case 'ok': return [cause+'保留当前节点',name(e.current)+' · '+delay(e.delay)];
+    case 'switched': if(!e.old)return ['已切换节点',name(e.current)+' · '+delay(e.delay)]; return [cause+'已切换至 '+e.rate+' 倍节点',
+      name(e.old)+' ('+delay(e.before)+') → '+name(e.current)+' ('+delay(e.delay)+')'];
+    case 'no_candidate': return [cause+'没有合格的候选节点',name(e.current)+' · '+delay(e.delay)+'，保留原节点'];
+    case 'selection_changed':return ['节点选择已变化','本轮自动切换已取消'];
+    case 'paused':return ['自动监控已暂停','美国自动组未启用或配置已变化'];
+    case 'controller_error':return ['读取或切换节点失败',e.error];
+    case 'listening':return ['开始监听连接事件'];
+    case 'disconnected':return ['与 Clash 断开连接','等待重新连接'];
+    default:return ['监控状态已变化'];
+  }
+}
+function render(list){
+  rows=list;
+  const filtered=$('#only').checked?rows.filter(e=>e.state==='switched'):rows;
+  const key=JSON.stringify(filtered)+$('#only').checked+new Date().toDateString();
+  if(key===previous)return;
+  previous=key;
+  $('#count').textContent=filtered.length+' 条';
+  $('#empty').hidden=filtered.length>0;
+  $('#empty').textContent=$('#only').checked?'最近记录中没有节点切换':'等待监控事件';
+  const log=$('ol'), offset=log.scrollTop;
+  const entries=filtered.map(e=>{
+    const li=document.createElement('li');
+    const [title,desc]=describe(e);
+    li.dataset.kind=e.state;
+    for(const [tag,text] of [['b',title],['time',stampAt(e.at)],['p',desc]]){
+      if(!text)continue;
+      const child=document.createElement(tag);
+      child.textContent=text;
+      li.append(child);
+    }
+    return li;
+  });
+  log.replaceChildren(...entries);
+  log.scrollTop=offset;
+}
+$('#only').addEventListener('change',()=>{render(rows);$('ol').scrollTop=0});
+if(innerHeight<300)$('details').open=false;
+function show(node,ms,at){
+  const valid=ms>0, value=valid?String(ms):at?'超时':'—';
+  let stamp=node?'等待测速':'暂时无法读取';
+  if(at)stamp='上次测速 '+stampAt(at);
+  $('main').dataset.state=!at?'':!valid||ms>300?'hot':ms>250?'warm':'ok';
+  $('h1').textContent=node||'未连接';
+  $('time').textContent=stamp;
+  $('bdi').textContent=value;
+  $('small').hidden=!valid;
+  document.title=value+(valid?' ms':'')+' · '+(node||'未连接');
+}
+async function refresh(){
+  try{
+    const r=await fetch('/status',{cache:'no-store',signal:AbortSignal.timeout(5000)});
+    if(!r.ok)throw Error();
+    const {node,ms,at,events}=await r.json();
+    render(events);
+    show(node,ms,at);
+  }catch{show(null)}
+  setTimeout(refresh,document.hidden?12000:2500);
+}
+refresh();
+</script></body></html>
